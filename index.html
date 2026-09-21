@@ -1333,13 +1333,14 @@ const LOCAL = {
       volatility, not conviction. Volatility is not the only risk — a calm-looking company can
       still drop 60% on news.`;
   },
-  "How do I test a strategy?": () => `Paper account → Strategy lab. Type a ticker and it replays all
-    nine strategies plus the combined score day by day, charts each equity curve against
-    buy-and-hold, and counts how many beat it. Every decision uses only data available that
-    morning, and each switch pays 0.05%.
-    Then use the paper account itself: <b>Rebalance to model targets</b> trades imaginary money into
-    the exact weights the model wants, and the equity curve tracks what happens next. Forward
-    results on money you did not risk are worth more than any backtest.`,
+  "How do I test a strategy?": () => `Paper account → Strategy lab. <b>Test one stock</b>
+    replays all nine strategies plus the combined score day by day and charts each equity curve
+    against buy-and-hold. <b>Test across your watchlist</b> does the same on up to fifteen tickers
+    and reports how many each rule beat — that second button is the one that matters, because a
+    rule winning on one stock over two years is usually luck.
+    Then use the account itself: <b>Rebalance to model targets</b> trades imaginary money into the
+    exact weights the model wants, and the equity line tracks what happens next. Forward results on
+    money you did not risk beat any backtest.`,
   "Do these strategies actually work?": () => `Mostly not, on the evidence this tool can produce.
     In the lab, most rules trail buy-and-hold on most tickers — before tax and before real spread.
     <ul class="why"><li>Momentum and the 52-week-range rule hold up best, which matches the
