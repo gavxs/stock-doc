@@ -1,0 +1,1493 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Doc</title>
+<style>
+:root{
+  --bg:#0b0f15; --panel:#141b24; --raise:#1a222d; --sunk:#0e141b; --line:#232e3c;
+  --fg:#e8eef6; --dim:#8a97a8; --faint:#5b6878;
+  --pos:#3fd07a; --neg:#ff6b63; --flat:#e0b341; --accent:#5aa9ff; --accent-bg:#14243a;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -12px rgba(0,0,0,.6);
+  --r:14px;
+}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme="dark"]){
+    --bg:#f2f5f9; --panel:#fff; --raise:#fff; --sunk:#f2f5f9; --line:#dfe5ee;
+    --fg:#101720; --dim:#5b6878; --faint:#8a97a8;
+    --pos:#12864a; --neg:#c7362e; --flat:#8a6400; --accent:#0a66d6; --accent-bg:#e4f0ff;
+    --shadow:0 1px 2px rgba(16,23,32,.06),0 10px 24px -14px rgba(16,23,32,.25);
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);-webkit-font-smoothing:antialiased;
+  font:15px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:28px 16px 80px}
+h1{margin:0;font-size:clamp(24px,4vw,32px);letter-spacing:-.025em;display:flex;align-items:center;gap:10px}
+h1 svg{flex:none}
+h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:32px 0 12px}
+h2:first-child{margin-top:0}
+h3{margin:0;font-size:17px;letter-spacing:-.01em}
+p{margin:10px 0 0}
+.sub{color:var(--dim);font-size:13.5px;margin:6px 0 0}
+.head{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.live{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--pos);flex:none;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--pos) 22%,transparent)}
+.dot.busy{background:var(--flat);box-shadow:0 0 0 3px color-mix(in srgb,var(--flat) 22%,transparent);
+  animation:pulse 1.1s infinite}
+.dot.err{background:var(--neg);box-shadow:0 0 0 3px color-mix(in srgb,var(--neg) 22%,transparent)}
+@keyframes pulse{50%{opacity:.3}}
+button,select,input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);
+  border-radius:9px;padding:8px 12px;transition:border-color .15s,background .15s}
+button{cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.primary:hover:not(:disabled){filter:brightness(1.08)}
+.ghost{background:transparent}
+/* tabs */
+nav{position:sticky;top:0;z-index:20;margin:20px -16px 0;padding:8px 16px;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto}
+nav button{border:0;background:transparent;color:var(--dim);border-radius:9px;padding:9px 14px;
+  font-weight:500;white-space:nowrap}
+nav button:hover{color:var(--fg);background:var(--panel)}
+nav button[aria-selected="true"]{color:var(--accent);background:var(--accent-bg);font-weight:600}
+section[hidden]{display:none}
+section{padding-top:26px;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;
+  box-shadow:var(--shadow)}
+.panel+.panel{margin-top:14px}
+.panel.dash{border-style:dashed;box-shadow:none}
+.panel.drag{border-color:var(--accent)}
+.split{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.bar{display:flex;flex-wrap:wrap;gap:12px}
+.stat{flex:1 1 130px;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:13px 15px;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.stat span{color:var(--dim);font-size:10.5px;text-transform:uppercase;letter-spacing:.08em}
+.regime{display:flex;gap:14px;align-items:center;padding:16px 18px;border:1px solid var(--line);
+  border-left:4px solid var(--dim);border-radius:var(--r);background:var(--panel);
+  box-shadow:var(--shadow);font-size:14px}
+.regime.on{border-left-color:var(--pos)}.regime.mid{border-left-color:var(--flat)}
+.regime.off{border-left-color:var(--neg)}
+.gauge{flex:none}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+th{text-align:right;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);
+  font-weight:500;padding:0 0 9px;white-space:nowrap}
+td{text-align:right;padding:9px 0;border-top:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th+th,td+td{padding-left:14px}
+tbody tr:hover td{background:var(--sunk)}
+.advice{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
+.advice li{padding-left:18px;position:relative;font-size:14px}
+.advice li::before{content:"";position:absolute;left:0;top:9px;width:7px;height:7px;border-radius:2px;
+  background:var(--faint)}
+.advice li.pos::before{background:var(--pos)}.advice li.neg::before{background:var(--neg)}
+.advice li.flat::before{background:var(--flat)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.tools input{width:145px}
+.chip{padding:6px 13px;border-radius:999px;font-size:13px}
+.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(310px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;
+  position:relative;box-shadow:var(--shadow);transition:transform .15s,border-color .15s}
+.card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.card.own{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.px{font-variant-numeric:tabular-nums;color:var(--dim);font-size:14px}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:10.5px;font-weight:700;
+  letter-spacing:.07em;border:1px solid currentColor}
+.plain{font-size:13px;color:var(--dim);margin:10px 0 0}
+.x{position:absolute;top:10px;right:10px;background:none;border:0;color:var(--faint);
+  padding:4px 7px;line-height:1;opacity:0;font-size:16px}
+.card:hover .x,.x:focus{opacity:1}
+.viz{display:flex;gap:10px;align-items:center;margin-top:12px}
+.viz .spark{flex:1;min-width:0}
+.meter{position:relative;height:6px;background:var(--sunk);border:1px solid var(--line);
+  border-radius:999px;margin:12px 0 4px}
+.meter i{position:absolute;top:0;bottom:0;border-radius:999px;transition:width .3s}
+.meter::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;
+  background:var(--faint);opacity:.6}
+.meterlab{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim)}
+.famrow{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:11px;color:var(--dim);margin-top:8px}
+.famrow b{font-variant-numeric:tabular-nums}
+dl.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 0}
+dl.kv dt{font-size:9.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+dl.kv dd{margin:2px 0 0;font-variant-numeric:tabular-nums;font-size:15px}
+.src{font-size:10.5px;color:var(--faint);margin:10px 0 0}
+.src.bad{color:var(--flat)}
+details{border-top:1px solid var(--line);margin-top:10px}
+details.box{border:1px solid var(--line);border-radius:12px;background:var(--panel);
+  padding:0 16px;margin:14px 0;box-shadow:var(--shadow)}
+summary{cursor:pointer;padding:11px 0 0;font-size:13px;font-weight:500;color:var(--dim);
+  list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px}
+details.box summary{padding:15px 0;font-size:15px;font-weight:600;color:var(--fg)}
+details.box[open]{padding-bottom:16px}
+summary::after{content:"+";color:var(--faint);font-size:17px}
+details[open]>summary::after{content:"\2212"}
+summary::-webkit-details-marker{display:none}
+.why{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:9px;font-size:13px;color:var(--dim)}
+.why b{color:var(--fg);font-weight:600}
+.why .s{font-variant-numeric:tabular-nums;font-weight:600}
+.bt{margin-top:10px;font-size:13px}
+.bt table{font-size:12.5px;table-layout:fixed}
+.bt th{white-space:normal;line-height:1.25;vertical-align:bottom}
+.bt th:first-child,.bt td:first-child{width:38%}
+.bt th+th,.bt td+td{padding-left:8px}
+.bt tr.win td{color:var(--pos)}
+.bt tr.hold td{border-top:2px solid var(--line);color:var(--fg);font-weight:600}
+.gloss{display:grid;gap:12px;margin:0}
+.gloss dt{font-weight:600;font-size:14px}
+.gloss dd{margin:2px 0 0;color:var(--dim);font-size:14px}
+.chat{display:grid;gap:12px}
+.msgs{display:grid;gap:10px;max-height:460px;overflow-y:auto}
+.msg{padding:12px 15px;border-radius:13px;font-size:14px;white-space:pre-wrap;max-width:88%}
+.msg.rich{white-space:normal}
+.msg.rich ul{margin:8px 0 0;padding-left:0}
+.msg.me{background:var(--accent-bg);justify-self:end;border:1px solid var(--line)}
+.msg.bot{background:var(--sunk);border:1px solid var(--line)}
+.msg.err{border-color:var(--neg);color:var(--neg);background:none}
+.ask{display:flex;gap:8px}
+.ask input{flex:1}
+.starters{display:flex;flex-wrap:wrap;gap:8px}
+.starters button{font-size:12.5px;padding:6px 12px;border-radius:999px;color:var(--dim)}
+.legend{display:flex;flex-wrap:wrap;gap:10px 16px;font-size:12px;color:var(--dim);margin-top:10px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:14px;height:3px;border-radius:2px;display:block}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.flat{color:var(--flat)}
+.muted{color:var(--dim)}.faint{color:var(--faint)}
+.warn{font-size:10.5px;padding:1px 7px;border-radius:5px;border:1px solid var(--neg);color:var(--neg)}
+.pill{font-size:11px;padding:2px 9px;border-radius:999px;background:var(--sunk);
+  border:1px solid var(--line);color:var(--dim)}
+code{background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-size:12.5px}
+.skel{height:170px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line);
+  animation:pulse 1.2s infinite}
+footer{margin-top:44px;color:var(--faint);font-size:12px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div>
+      <h1>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="1" y="1" width="22" height="22" rx="7" fill="var(--accent-bg)" stroke="var(--accent)"/>
+          <path d="M5 15.5l4-4.5 3 3 3.5-5.5 3.5 4" stroke="var(--accent)" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Stock Doc
+      </h1>
+      <p class="sub">Nine daily strategies, five intraday ones, a market-regime check and a paper
+        account to test them with.</p>
+    </div>
+    <div class="live">
+      <span class="dot" id="dot"></span><span id="status">starting</span>
+      <button id="refresh" class="ghost">Refresh</button>
+    </div>
+  </div>
+
+  <nav role="tablist">
+    <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+    <button role="tab" data-tab="screener" aria-selected="false">Screener</button>
+    <button role="tab" data-tab="intraday" aria-selected="false">Day trading</button>
+    <button role="tab" data-tab="paper" aria-selected="false">Paper account</button>
+    <button role="tab" data-tab="learn" aria-selected="false">Learn</button>
+  </nav>
+
+  <!-- OVERVIEW -->
+  <section id="tab-overview">
+    <div class="regime" id="regime" hidden></div>
+    <h2>Where the scores sit</h2>
+    <div class="panel" id="breadth"></div>
+    <h2>Your account</h2>
+    <div id="port"></div>
+  </section>
+
+  <!-- SCREENER -->
+  <section id="tab-screener" hidden>
+    <div class="tools">
+      <input id="add" placeholder="Add ticker…" maxlength="12" autocomplete="off">
+      <button id="addbtn">Add</button>
+      <select id="sort" aria-label="Sort by">
+        <option value="score">Strongest signal</option>
+        <option value="weak">Weakest signal</option>
+        <option value="chg">1-month move</option>
+        <option value="vol">Most volatile</option>
+        <option value="alpha">A–Z</option>
+      </select>
+      <button class="chip" data-filter="all" aria-pressed="true">All</button>
+      <button class="chip" data-filter="bull" aria-pressed="false">Bullish</button>
+      <button class="chip" data-filter="bear" aria-pressed="false">Bearish</button>
+      <button class="chip" data-filter="own" aria-pressed="false">Owned</button>
+      <button id="reset" class="ghost muted">Reset list</button>
+    </div>
+    <div class="grid" id="grid"></div>
+    <p class="sub" id="errors"></p>
+  </section>
+
+  <!-- DAY TRADING -->
+  <section id="tab-intraday" hidden>
+    <div class="tools">
+      <input id="intraTicker" placeholder="Ticker" maxlength="12" autocomplete="off" value="SPY">
+      <button id="intraGo" class="primary">Load session</button>
+      <span class="row" id="intraQuick"></span>
+    </div>
+    <div id="intraBody"></div>
+    <p class="sub">Intraday signals use five-minute bars and describe <i>today only</i>. They are
+      independent of the daily model — a stock can be strong on the daily chart and a mess
+      intraday. Worth knowing before you use them: studies of retail day traders consistently
+      find most lose money over time, largely on fees and spread, so treat this tab as a way to
+      learn what the indicators do rather than a signal to act on.</p>
+  </section>
+
+  <!-- PAPER -->
+  <section id="tab-paper" hidden>
+    <div id="paperBody"></div>
+    <h2>Strategy lab</h2>
+    <div class="panel">
+      <div class="tools" style="margin-bottom:12px">
+        <input id="labTicker" placeholder="Ticker" maxlength="12" autocomplete="off" value="AAPL">
+        <button id="labGo">Test one stock</button>
+        <button id="labAll" class="primary">Test across your watchlist</button>
+      </div>
+      <p class="sub" style="margin:0 0 12px">One stock tells you almost nothing — a strategy that
+        wins on it may simply have been lucky. Testing the same rules across many tickers is the
+        difference between an anecdote and evidence.</p>
+      <div id="labBody"><p class="sub">Nothing run yet.</p></div>
+    </div>
+  </section>
+
+  <!-- LEARN -->
+  <section id="tab-learn" hidden>
+    <div class="panel chat">
+      <div class="msgs" id="msgs"></div>
+      <div class="starters" id="starters"></div>
+      <form class="ask" id="askform">
+        <input id="q" placeholder="Ask about anything on this page…" autocomplete="off">
+        <button class="primary" id="send">Ask</button>
+      </form>
+      <p class="sub" id="ainote" hidden>These answers are computed on your machine from the numbers
+        on this page — no key, no internet. For free-text questions, install <code>anthropic</code>,
+        put a key from console.anthropic.com in <code>ANTHROPIC_API_KEY</code> and restart Stock
+        Doc; that version sends the visible scores and, if loaded, your holdings to Anthropic's API.</p>
+      <p class="sub">The assistant explains what is on your screen. It will not tell you what to
+        buy — nobody here is a licensed adviser.</p>
+    </div>
+
+    <details class="box" open>
+      <summary>The daily strategies</summary>
+      <dl class="gloss">
+        <dt>Trend family — 40% of the score</dt>
+        <dd><b>50/200 cross:</b> the 50-day moving average against the 200-day. Short above long is
+          the "golden cross", the reverse a "death cross".<br>
+          <b>ADX:</b> Wilder's directional index — how <i>strong</i> a trend is (above ~25 is a real
+          trend, not drift) and which side is winning.<br>
+          <b>52-week range:</b> where price sits between the year's low and high. Near the highs is
+          where breakouts come from.</dd>
+        <dt>Momentum family — 25%</dt>
+        <dd><b>12-1 momentum:</b> the past year's return excluding the last month. The one effect
+          here with solid academic backing, and it still fails for years at a stretch.<br>
+          <b>Relative strength:</b> six-month return minus the S&P 500's. Rising while the market
+          falls is a different animal from rising with it.</dd>
+        <dt>Confirmation family — 20%</dt>
+        <dd><b>MACD:</b> a fast moving average against a slow one, to catch turns.<br>
+          <b>OBV (volume flow):</b> volume signed by the day's direction. Price rising on thin
+          volume is a weaker move than price rising on heavy volume.</dd>
+        <dt>Mean-reversion family — 15%</dt>
+        <dd><b>RSI:</b> 0–100 gauge of how one-sided recent trading has been. Under 30 is oversold,
+          over 70 overbought.<br>
+          <b>Bollinger Bands:</b> two standard deviations either side of a 20-day average. Near the
+          lower band is cheap against the stock's own recent range.</dd>
+        <dt>Why the families argue</dt>
+        <dd>Trend and momentum bet that moves continue; RSI and Bollinger bet they snap back. The
+          disagreement is deliberate — the score is the compromise, and a stock where all four
+          families line up is genuinely rare.</dd>
+      </dl>
+    </details>
+
+    <details class="box">
+      <summary>The intraday strategies</summary>
+      <dl class="gloss">
+        <dt>VWAP</dt>
+        <dd>Volume weighted average price, running from the opening bell. It is the reference price
+          institutions judge their fills against, so it acts as a magnet and a line in the sand:
+          above it buyers have control, below it sellers do.</dd>
+        <dt>Opening range</dt>
+        <dd>The high and low of the first 30 minutes. Breaking out of that range on volume is one
+          of the oldest day-trade setups; sitting inside it means the session has not decided.</dd>
+        <dt>Relative volume (RVOL)</dt>
+        <dd>Today's volume so far against the median for the same point in recent sessions. Above
+          about 1.5 means something is genuinely going on; below 1 means the move lacks
+          participation and is more likely to reverse.</dd>
+        <dt>Gap</dt>
+        <dd>The distance between today's open and yesterday's close. Gaps on ordinary volume tend
+          to fade back toward the previous close; gaps on heavy volume more often hold, which is
+          why this score is scaled by RVOL.</dd>
+        <dt>9/20 EMA on five-minute bars</dt>
+        <dd>The intraday version of a moving-average cross — a fast read on which way the session
+          is leaning.</dd>
+        <dt>The intraday stop</dt>
+        <dd>Two five-minute ATRs below price when above VWAP, or VWAP itself when below. Intraday
+          losses compound fast; a pre-decided exit is the difference between a bad trade and a bad
+          day.</dd>
+      </dl>
+    </details>
+
+    <details class="box">
+      <summary>Sizing, stops, data and the honest caveats</summary>
+      <dl class="gloss">
+        <dt>Market regime</dt>
+        <dd>The banner on Overview. When the S&P 500 is below its own 200-day average most stocks
+          fall regardless of their charts, so Stock Doc cuts total exposure rather than pretending
+          stock picking can swim against it.</dd>
+        <dt>Position sizing</dt>
+        <dd>Money is split across positive-scoring names in inverse proportion to volatility, capped
+          at 25% each, scaled by the regime, remainder in cash.</dd>
+        <dt>Volatility, ATR and the trailing stop</dt>
+        <dd>Volatility is annualised daily variation. ATR is the typical daily range in dollars. The
+          card's stop is a chandelier exit — three ATRs below the last month's high — so it widens
+          for jumpy stocks and tightens for calm ones.</dd>
+        <dt>Where the data comes from</dt>
+        <dd>Three years of daily bars per ticker from Yahoo (dividend and split adjusted, two hosts
+          tried), falling back to Nasdaq's historical API, plus 30 days of five-minute bars for the
+          day-trading tab. Every series is checked for length, staleness, impossible bars and split
+          artefacts before it is scored.</dd>
+        <dt>Why adjusted prices matter</dt>
+        <dd>Coca-Cola returned 42.5% over three years on raw prices and 64.9% with dividends
+          reinvested. Unadjusted data quietly understates every dividend payer.</dd>
+        <dt>What none of this can do</dt>
+        <dd>Every number here comes from past prices. It knows nothing about earnings, debt,
+          products, lawsuits or the news. Run the strategy lab on a few tickers: most rules trail
+          buy-and-hold, before tax. Use this to learn the mechanics and to spot drift in your own
+          book, not to outsource decisions.</dd>
+      </dl>
+    </details>
+  </section>
+
+  <footer>
+    Educational tool. Mechanical indicator output on delayed data — not investment advice, not a
+    recommendation, no guarantee of future results. Read-only against real brokers: it never places
+    orders and never asks for a login. The paper account is imaginary money. Losing money in
+    markets is normal; never risk money you need.
+  </footer>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const pct = x => (x * 100).toFixed(1) + "%";
+const signed = x => (x > 0 ? "+" : "") + (x * 100).toFixed(1) + "%";
+const usd = x => (x < 0 ? "-$" : "$") + Math.abs(x).toLocaleString(undefined, {maximumFractionDigits: 0});
+const cls = x => x > 0.05 ? "pos" : x < -0.05 ? "neg" : "flat";
+const esc = s => String(s).replace(/[<>&"]/g, c => ({"<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;"}[c]));
+const TONE = {BUY: "pos", ACCUMULATE: "pos", HOLD: "flat", REDUCE: "neg", AVOID: "neg"};
+const NAMES = {
+  sma_cross: "50/200 cross", adx: "ADX trend", donchian: "52-week range",
+  momentum: "12-1 momentum", rel_strength: "vs S&P", macd: "MACD", obv: "Volume flow",
+  rsi: "RSI", bollinger: "Bollinger", composite: "All nine combined"
+};
+const INTRA_NAMES = {vwap: "VWAP", opening_range: "Opening range", intraday_trend: "9/20 EMA",
+  day_range: "Day range", gap: "Gap"};
+const FAMS = {trend: "Trend", momentum: "Momentum", confirm: "Confirm", reversion: "Reversion"};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+let list = store.get("watchlist", null);
+let signals = [], book = null, paper = null, filter = "all", chat = [];
+let aiReady = false, modelCash = 0, market = null;
+
+function status(text, state) {
+  $("#status").textContent = text;
+  $("#dot").className = "dot" + (state ? " " + state : "");
+}
+
+/* ---------- graphics ---------- */
+
+function areaSpark(h, id) {
+  const lo = Math.min(...h), hi = Math.max(...h), span = hi - lo || 1;
+  const xy = h.map((v, i) => [i / (h.length - 1) * 100, 34 - (v - lo) / span * 30]);
+  const line = xy.map(p => p[0].toFixed(2) + "," + p[1].toFixed(2)).join(" ");
+  const up = h[h.length - 1] >= h[0];
+  const c = up ? "var(--pos)" : "var(--neg)";
+  return `<svg class="spark" viewBox="0 0 100 36" preserveAspectRatio="none" height="44"
+    aria-hidden="true" style="display:block;width:100%">
+    <defs><linearGradient id="g${id}" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="${c}" stop-opacity=".35"/>
+      <stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>
+    <polygon points="0,36 ${line} 100,36" fill="url(#g${id})"/>
+    <polyline points="${line}" fill="none" stroke="${c}" stroke-width="1.6"
+      vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+}
+
+function radar(fams) {
+  const keys = Object.keys(FAMS), n = keys.length, R = 30, cx = 34, cy = 34;
+  const pt = (i, r) => [cx + Math.sin(i / n * 2 * Math.PI) * r,
+                        cy - Math.cos(i / n * 2 * Math.PI) * r];
+  const poly = keys.map((k, i) => pt(i, 8 + (fams[k] + 1) / 2 * (R - 8)).map(v => v.toFixed(1)).join(",")).join(" ");
+  const axes = keys.map((k, i) => {
+    const [x, y] = pt(i, R);
+    return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"
+      stroke="var(--line)" stroke-width="1"/>`;
+  }).join("");
+  const avg = keys.reduce((a, k) => a + fams[k], 0) / n;
+  const c = avg > 0.05 ? "var(--pos)" : avg < -0.05 ? "var(--neg)" : "var(--flat)";
+  return `<svg width="68" height="68" viewBox="0 0 68 68" aria-hidden="true" style="flex:none">
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="var(--sunk)" stroke="var(--line)"/>
+    <circle cx="${cx}" cy="${cy}" r="${(R + 8) / 2}" fill="none" stroke="var(--line)" stroke-dasharray="2 3"/>
+    ${axes}
+    <polygon points="${poly}" fill="${c}" fill-opacity=".28" stroke="${c}" stroke-width="1.6"
+      stroke-linejoin="round"/></svg>`;
+}
+
+function chart(series, opts) {
+  /* series: [{values, color, width, dash, fill}] sharing one x axis */
+  const o = Object.assign({h: 200, labels: [], fmt: v => v.toFixed(2), bands: []}, opts);
+  const all = series.flatMap(s => s.values).filter(v => v !== null && !isNaN(v));
+  let lo = Math.min(...all), hi = Math.max(...all);
+  o.bands.forEach(b => { lo = Math.min(lo, b.from); hi = Math.max(hi, b.to); });
+  const pad = (hi - lo) * 0.08 || 1;
+  lo -= pad; hi += pad;
+  const W = 600, H = o.h, L = 46, B = 18;
+  const x = (i, n) => L + i / Math.max(n - 1, 1) * (W - L - 6);
+  const y = v => H - B - (v - lo) / (hi - lo) * (H - B - 8);
+  const grid = [0, .25, .5, .75, 1].map(f => {
+    const v = lo + (hi - lo) * f, yy = y(v);
+    return `<line x1="${L}" x2="${W - 6}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}"
+        stroke="var(--line)" stroke-width="1" ${f ? 'stroke-dasharray="2 4"' : ""}/>
+      <text x="${L - 6}" y="${(yy + 3.5).toFixed(1)}" text-anchor="end" font-size="10"
+        fill="var(--faint)">${o.fmt(v)}</text>`;
+  }).join("");
+  const bands = o.bands.map(b => `<rect x="${L}" y="${y(b.to).toFixed(1)}" width="${W - L - 6}"
+    height="${Math.max(y(b.from) - y(b.to), 1).toFixed(1)}" fill="${b.color}" opacity=".12"/>`).join("");
+  const paths = series.map((s, si) => {
+    const n = s.values.length;
+    const pts = s.values.map((v, i) => `${x(i, n).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+    const fill = s.fill ? `<defs><linearGradient id="c${si}" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stop-color="${s.color}" stop-opacity=".28"/>
+        <stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient></defs>
+      <polygon points="${L},${H - B} ${pts} ${x(n - 1, n).toFixed(1)},${H - B}" fill="url(#c${si})"/>` : "";
+    return `${fill}<polyline points="${pts}" fill="none" stroke="${s.color}"
+      stroke-width="${s.width || 1.6}" stroke-linejoin="round" stroke-linecap="round"
+      ${s.dash ? `stroke-dasharray="${s.dash}"` : ""} opacity="${s.opacity || 1}"/>`;
+  }).join("");
+  const ticks = o.labels.length ? o.labels.map(([i, n, t]) =>
+    `<text x="${x(i, n).toFixed(1)}" y="${H - 4}" text-anchor="middle" font-size="10"
+      fill="var(--faint)">${t}</text>`).join("") : "";
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block"
+    preserveAspectRatio="none" role="img">${grid}${bands}${paths}${ticks}</svg>`;
+}
+
+function gauge(f) {
+  const a = Math.PI * (1 - f), R = 22;
+  const x = 26 + Math.cos(a) * R, y = 28 - Math.sin(a) * R;
+  const c = f >= 0.9 ? "var(--pos)" : f >= 0.5 ? "var(--flat)" : "var(--neg)";
+  return `<svg class="gauge" width="52" height="34" viewBox="0 0 52 34" aria-hidden="true">
+    <path d="M4 28a22 22 0 0 1 44 0" fill="none" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/>
+    <path d="M4 28a22 22 0 0 1 44 0" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"
+      stroke-dasharray="${(f * 69).toFixed(1)} 200"/>
+    <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="${c}"/></svg>`;
+}
+
+/* ---------- load ---------- */
+
+async function load() {
+  status("scanning" + (list ? " " + list.length + " tickers" : "") + "…", "busy");
+  if (!signals.length) $("#grid").innerHTML = '<div class="skel"></div>'.repeat(6);
+  try {
+    const s = await fetch("/api/signals" + (list ? "?t=" + list.join(",") : "")).then(r => r.json());
+    if (s.error) throw new Error(s.error);
+    signals = s.positions; aiReady = !!s.assistant; modelCash = s.cash; market = s.regime;
+    await loadAccount();
+    if (!list) { list = signals.map(p => p.ticker); store.set("watchlist", list); }
+    $("#errors").textContent = s.errors.length ? "Could not price: " + s.errors.join(" · ") : "";
+    renderRegime(); renderBreadth(); renderPortfolio(); renderGrid(); renderChat(); renderQuick();
+    status("updated " + new Date().toLocaleTimeString());
+  } catch (e) {
+    status(e.message, "err");
+  }
+  renderPaper();
+}
+
+/* ---------- broker CSV, parsed and kept in this browser ---------- */
+
+const SYM_KEYS = ["symbol", "ticker", "instrument", "security"];
+const QTY_KEYS = ["quantity", "shares", "qty", "share quantity", "quantity owned"];
+const COST_KEYS = ["cost basis per share", "average cost basis", "average cost", "avg price",
+  "cost per share", "average_entry_price", "purchase price", "avg cost"];
+// footer and summary rows in broker exports look exactly like positions otherwise
+const JUNK_ROWS = new Set(["TOTAL", "TOTALS", "SUBTOTAL", "GRAND", "CASH", "ACCOUNT", "PENDING"]);
+
+function csvRows(text) {
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (c !== "\r") cell += c;
+  }
+  row.push(cell);
+  rows.push(row);
+  return rows.filter(r => r.some(c => c.trim()));
+}
+
+const money = v => {
+  const n = parseFloat(String(v).replace(/[$,\s]/g, ""));
+  return isFinite(n) ? n : null;
+};
+
+/* Accept any export with a symbol column and a quantity column. Broker files carry
+   preamble lines and footer totals, so find the header row and keep only what below
+   it looks like a real position. */
+function parsePositions(text) {
+  const rows = csvRows(text);
+  for (let i = 0; i < rows.length; i++) {
+    const low = rows[i].map(c => c.trim().toLowerCase());
+    const si = SYM_KEYS.map(k => low.indexOf(k)).find(x => x >= 0);
+    const qi = QTY_KEYS.map(k => low.indexOf(k)).find(x => x >= 0);
+    if (si === undefined || qi === undefined) continue;
+    const ci = COST_KEYS.map(k => low.indexOf(k)).find(x => x >= 0);
+    const out = [];
+    for (const r of rows.slice(i + 1)) {
+      if (r.length <= Math.max(si, qi)) continue;
+      const t = (r[si] || "").trim().toUpperCase();
+      const shares = money(r[qi]);
+      if (JUNK_ROWS.has(t) || !/^[A-Z0-9.\-^=]{1,12}$/.test(t) || !(shares > 0)) continue;
+      const cost = ci !== undefined && r.length > ci ? money(r[ci]) : null;
+      out.push({ticker: t, shares, cost: cost > 0 ? cost : null});
+    }
+    if (out.length) return out;
+  }
+  throw new Error("no positions found — the file needs a Symbol column and a Quantity column");
+}
+
+function csvSelfCheck() {           // runs only with ?selftest in the URL
+  const rows = parsePositions('Account 1234\n\nSymbol,Description,Quantity,Average Cost\n' +
+    'AAPL,Apple Inc,"1,200",$150.25\nBRK-B,Berkshire,10,300\nCASH**,Cash,0,\nTotals,,1210,\n');
+  const ok = rows.length === 2 && rows[0].ticker === "AAPL" && rows[0].shares === 1200 &&
+    rows[0].cost === 150.25 && rows[1].ticker === "BRK-B";
+  let rejected = false;
+  try { parsePositions("some,random,file\n1,2,3\n"); } catch (e) { rejected = true; }
+  console[ok && rejected ? "log" : "error"]("csv self-check", ok && rejected ? "ok" : "FAILED", rows);
+}
+
+/* Build the account view from local positions (or Alpaca, when the server has it). */
+async function loadAccount() {
+  const local = store.get("positions", null);
+  if (!local || !local.length) {
+    try {
+      const p = await fetch("/api/portfolio").then(r => r.json());
+      book = p.holdings && p.holdings.length ? p : {holdings: [], source: "none", equity: 0};
+    } catch (e) { book = {holdings: [], source: "none", equity: 0}; }
+    return;
+  }
+  const missing = local.map(h => h.ticker).filter(t => !signals.find(s => s.ticker === t));
+  let extra = [];
+  if (missing.length) {
+    try {
+      const d = await fetch("/api/signals?t=" + missing.join(",")).then(r => r.json());
+      extra = d.positions || [];
+    } catch (e) { /* priced from the watchlist only */ }
+  }
+  const by = {};
+  [...signals, ...extra].forEach(p => by[p.ticker] = p);
+  const held = local.filter(h => by[h.ticker]);
+  const equity = held.reduce((a, h) => a + h.shares * by[h.ticker].price, 0);
+  const weights = modelWeights(held.map(h => by[h.ticker]), market ? market.factor : 1);
+  const rows = held.map(h => {
+    const p = by[h.ticker], value = h.shares * p.price;
+    const delta = Math.round((weights[h.ticker] * equity - value) / p.price);
+    return Object.assign({}, p, {
+      shares: h.shares, cost: h.cost, value,
+      now_weight: equity ? value / equity : 0,
+      target_weight: weights[h.ticker],
+      delta_shares: delta,
+      trade: delta > 0 ? "BUY " + delta : delta < 0 ? "SELL " + -delta : "HOLD",
+      pl_pct: h.cost ? p.price / h.cost - 1 : null,
+      below_stop: p.stop_hit
+    });
+  }).sort((a, b) => b.value - a.value);
+  book = {holdings: rows, equity,
+    cash_target: 1 - rows.reduce((a, r) => a + r.target_weight, 0),
+    source: "a CSV you dropped here, held in this browser",
+    errors: local.length - held.length
+      ? [local.length - held.length + " holding(s) could not be priced"] : []};
+}
+
+/* ---------- overview ---------- */
+
+function renderRegime() {
+  const el = $("#regime");
+  if (!market) return;
+  const f = market.factor;
+  el.hidden = false;
+  el.className = "regime " + (f >= 0.9 ? "on" : f >= 0.5 ? "mid" : "off");
+  el.innerHTML = gauge(f) + `<div><b>Market: ${market.label}.</b>
+    ${market.above_200dma === undefined ? "" : `${market.bench} is
+      <b class="${cls(market.above_200dma)}">${signed(market.above_200dma)}</b> against its own
+      200-day average, which is ${market.slope_200dma >= 0 ? "still rising" : "falling"}${
+      market.vix ? `; VIX ${market.vix}` : ""}.`}
+    Position sizes are scaled to <b>${pct(f)}</b> of normal —
+    ${f >= 0.9 ? "the broad tape is healthy, so individual scores carry full weight."
+      : "when the index is weak most stocks fall whatever their own chart says."}</div>`;
+}
+
+function renderBreadth() {
+  if (!signals.length) return;
+  const buckets = [-1, -0.6, -0.4, -0.15, 0.15, 0.4, 0.6, 1];
+  const counts = buckets.slice(0, -1).map((b, i) =>
+    signals.filter(p => p.composite >= b && p.composite < buckets[i + 1]).length);
+  const max = Math.max(...counts, 1);
+  const bars = counts.map((c, i) => {
+    const mid = (buckets[i] + buckets[i + 1]) / 2;
+    return `<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;
+      align-items:center;gap:5px">
+      <span style="font-size:11px;color:var(--dim)">${c || ""}</span>
+      <div style="width:100%;height:${(c / max * 76 + 3).toFixed(0)}px;border-radius:5px 5px 2px 2px;
+        background:var(--${cls(mid)});opacity:${c ? .85 : .2}"></div>
+      <span style="font-size:9.5px;color:var(--faint)">${buckets[i].toFixed(1)}</span></div>`;
+  }).join("");
+  const bull = signals.filter(p => p.composite > 0.15).length;
+  const share = bull / signals.length;
+  const read = share > 0.8 ? "Nearly everything scores well, which usually means the whole tape is\
+    moving together rather than these names being individually strong."
+    : share > 0.45 ? "A normal spread — the model is discriminating between names rather than just\
+    following the index."
+    : share > 0.2 ? "Bullish scores are in the minority, so the model will hold a lot of cash."
+    : "Almost nothing scores well. That is what the early part of a correction looks like here.";
+  const top = signals[0], bottom = signals[signals.length - 1];
+  $("#breadth").innerHTML = `<div style="display:flex;gap:4px;align-items:flex-end;height:110px">${bars}</div>
+    <p class="sub"><b>${bull} of ${signals.length}</b> names score bullish. Strongest is
+    <b>${top.ticker}</b> at ${top.composite.toFixed(2)}, weakest <b>${bottom.ticker}</b> at
+    ${bottom.composite.toFixed(2)}. ${read}</p>`;
+}
+
+function renderPortfolio() {
+  const el = $("#port");
+  if (!book || !book.holdings.length) {
+    el.innerHTML = `<div class="panel dash" id="drop">
+      <b>No positions loaded yet.</b>
+      <p class="sub">Most brokers have an "export positions" button. Drop that CSV here — anything
+      with a Symbol and Quantity column works — or
+      <label style="color:var(--accent);cursor:pointer">choose a file
+      <input type="file" id="file" accept=".csv,text/csv" hidden></label>. The file stays on this
+      computer.</p>
+      <p class="sub">For a live read-only link, set <code>APCA_API_KEY_ID</code> and
+      <code>APCA_API_SECRET_KEY</code> before starting Stock Doc. Keys stay in your environment and
+      nothing here can place an order.</p></div>`;
+    wireImport();
+    return;
+  }
+  const h = book.holdings;
+  const invested = h.reduce((a, r) => a + r.target_weight, 0);
+  el.innerHTML = `
+    <div class="bar">
+      <div class="stat"><span>Your equity</span><b>${usd(book.equity)}</b></div>
+      <div class="stat"><span>Positions</span><b>${h.length}</b></div>
+      <div class="stat"><span>Model invested</span><b>${pct(invested)}</b></div>
+      <div class="stat"><span>Model cash</span><b>${pct(book.cash_target)}</b></div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <div class="scroll"><table>
+        <thead><tr><th>Ticker</th><th>Shares</th><th>Value</th><th>You hold</th>
+          <th>Model target</th><th>Score</th><th>Gain</th><th>To match model</th></tr></thead>
+        <tbody>${h.map(row).join("")}</tbody></table></div>
+      <ul class="advice">${advice(h).join("")}</ul>
+      ${(book.errors || []).length ? `<p class="sub neg">${book.errors.join("; ")}</p>` : ""}
+      <p class="sub" style="margin-top:14px">Read from ${book.source}${
+        store.get("positions", null) ? ' · <a href="#" id="forget" style="color:var(--accent)">forget it</a>' : ""
+      }. The last column is the trade
+      that would bring each holding to the model's target weight — arithmetic on past prices, and
+      it ignores tax, fees and everything you know about these companies.</p>
+    </div>`;
+}
+
+function row(r) {
+  const pl = r.pl_pct === null ? '<span class="faint">—</span>'
+    : `<span class="${cls(r.pl_pct)}">${signed(r.pl_pct)}</span>`;
+  return `<tr>
+    <td><b>${r.ticker}</b> ${r.below_stop ? '<span class="warn">stop hit</span>' : ""}</td>
+    <td>${r.shares.toLocaleString()}</td><td>${usd(r.value)}</td><td>${pct(r.now_weight)}</td>
+    <td class="${cls(r.target_weight - r.now_weight)}">${pct(r.target_weight)}</td>
+    <td class="${cls(r.composite)}">${r.composite.toFixed(2)}</td><td>${pl}</td>
+    <td class="${r.delta_shares > 0 ? "pos" : r.delta_shares < 0 ? "neg" : "faint"}">${r.trade}</td>
+  </tr>`;
+}
+
+function advice(h) {
+  const out = [];
+  const stopped = h.filter(r => r.below_stop);
+  const trim = h.filter(r => r.delta_shares < 0 && r.now_weight - r.target_weight > 0.03);
+  const add = h.filter(r => r.delta_shares > 0 && r.target_weight - r.now_weight > 0.03);
+  const big = h.filter(r => r.now_weight > 0.25);
+  const flagged = h.filter(r => (r.quality.flags || []).length);
+  if (stopped.length) out.push(["neg", `<b>Trailing stop hit:</b> ${stopped.map(r => r.ticker).join(", ")}
+    — price is more than three average daily ranges below the last month's high.`]);
+  if (big.length) out.push(["flat", `<b>Concentrated:</b> ${big.map(r => r.ticker + " at " +
+    pct(r.now_weight)).join(", ")} of the book. One bad quarter there moves everything.`]);
+  if (trim.length) out.push(["neg", `<b>Above model weight:</b>
+    ${trim.map(r => r.ticker + " (" + r.trade.toLowerCase() + ")").join(", ")}.`]);
+  if (add.length) out.push(["pos", `<b>Below model weight:</b>
+    ${add.map(r => r.ticker + " (" + r.trade.toLowerCase() + ")").join(", ")}.`]);
+  if (market && market.factor < 0.9) out.push(["flat", `<b>Regime discount applied:</b> targets are
+    already scaled to ${pct(market.factor)} of normal because the index is ${market.label}.`]);
+  if (flagged.length) out.push(["flat", `<b>Data worth checking:</b>
+    ${flagged.map(r => r.ticker + " — " + r.quality.flags[0]).join("; ")}.`]);
+  const ideas = signals.filter(s => !h.some(r => r.ticker === s.ticker) && s.composite > 0.35)
+    .slice(0, 5).map(s => s.ticker);
+  if (ideas.length) out.push(["", `<b>Scoring well, not in your book:</b> ${ideas.join(", ")}.
+    Research candidates, not buy signals.`]);
+  if (!out.length) out.push(["", "Your book is within a few points of the model. Nothing stands out."]);
+  return out.map(([k, t]) => `<li class="${k}">${t}</li>`);
+}
+
+function wireImport() {
+  const drop = $("#drop"), file = $("#file");
+  if (!drop) return;
+  const take = async text => {
+    try {
+      const rows = parsePositions(text);
+      store.set("positions", rows);
+      status("imported " + rows.length + " positions");
+      await loadAccount();
+      renderPortfolio();
+      renderGrid();
+    } catch (e) { status("import failed: " + e.message, "err"); }
+  };
+  file.onchange = e => e.target.files[0] && e.target.files[0].text().then(take);
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add("drag"); };
+  drop.ondragleave = () => drop.classList.remove("drag");
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove("drag");
+    const f = e.dataTransfer.files[0]; if (f) f.text().then(take); };
+}
+
+/* ---------- screener ---------- */
+
+const PLAIN = {
+  sma_cross: (v, d) => v > 0.2 ? `The 50-day average ($${d.sma50}) is above the 200-day ($${d.sma200}) — an uptrend by the textbook definition.`
+    : v < -0.2 ? `The 50-day average ($${d.sma50}) is below the 200-day ($${d.sma200}) — a downtrend by the textbook definition.`
+    : "The 50- and 200-day averages are nearly on top of each other, so there is no clear trend.",
+  adx: (v, d) => d.adx < 20 ? `ADX is ${d.adx}. Under about 20 the price is drifting rather than trending, so this one stays quiet.`
+    : `ADX is ${d.adx} — a real trend — and the direction is ${v > 0 ? "up" : "down"}.`,
+  donchian: (v, d) => `Trading at ${Math.round(d.range_pos * 100)}% of its 52-week range${
+    d.range_pos > 0.8 ? ", right up near the year's high where breakouts start"
+      : d.range_pos < 0.2 ? ", down near the year's low" : ""}.`,
+  momentum: v => v > 0.2 ? "Up over the past year. Winners have historically kept winning a while longer."
+    : v < -0.2 ? "Down over the past year. Laggards have historically kept lagging a while longer."
+    : "Roughly where it was a year ago.",
+  rel_strength: (v, d) => `Six-month return is ${Math.abs(d.rel_6m * 100).toFixed(1)} points
+    ${d.rel_6m >= 0 ? "ahead of the S&P — strength the market alone does not explain"
+      : "behind the S&P — weaker than the tape it trades in"}.`,
+  macd: v => v > 0.2 ? "MACD is positive: short-term momentum is building."
+    : v < -0.2 ? "MACD is negative: short-term momentum is rolling over." : "MACD is flat.",
+  obv: (v, d) => `Over 60 sessions a net ${Math.abs(d.obv_drift * 100).toFixed(0)}% of volume came on
+    ${d.obv_drift >= 0 ? "up days — buyers are showing up in size" : "down days — selling has the volume"}.`,
+  rsi: (v, d) => d.rsi14 < 30 ? `RSI ${d.rsi14} — oversold, the zone where bounces often start.`
+    : d.rsi14 > 70 ? `RSI ${d.rsi14} — overbought, the zone where pauses often start.`
+    : `RSI ${d.rsi14} — mid-range, no extreme either way.`,
+  bollinger: (v, d) => d.pct_b < 0.2 ? "Near the lower Bollinger band: cheap against its own recent range."
+    : d.pct_b > 0.8 ? "Near the upper Bollinger band: expensive against its own recent range."
+    : "Mid-band — unremarkable against its own recent range."
+};
+
+function headline(p) {
+  const s = Object.values(p.scores);
+  const bull = s.filter(v => v > 0.15).length, bear = s.filter(v => v < -0.15).length;
+  const fam = Object.values(p.families);
+  const agree = fam.every(v => v > 0.15) ? "All four families agree it is strong. "
+    : fam.every(v => v < -0.15) ? "All four families agree it is weak. " : "";
+  const mood = p.composite > 0.15 ? "leans bullish" : p.composite < -0.15 ? "leans bearish" : "is undecided";
+  return `${agree}${bull} of 9 bullish, ${bear} bearish — the mix ${mood}. ${
+    p.weight > 0 ? `Model weight ${pct(p.weight)}.` : "Model holds none."}`;
+}
+
+function card(p, owned, idx) {
+  const w = Math.min(Math.abs(p.composite), 1) * 50;
+  const why = Object.keys(NAMES).filter(k => k in p.scores).map(k =>
+    `<li><b>${NAMES[k]}</b> <span class="s ${cls(p.scores[k])}">${p.scores[k] > 0 ? "+" : ""}${
+      p.scores[k].toFixed(2)}</span><br>${PLAIN[k](p.scores[k], p.detail)}</li>`).join("");
+  const q = p.quality || {}, flags = (q.flags || []).length;
+  return `<article class="card${owned ? " own" : ""}">
+    <button class="x" data-remove="${p.ticker}" title="Remove from list">&times;</button>
+    <div class="top"><h3>${p.ticker}</h3><span class="px">$${p.price.toFixed(2)}
+      <b class="${cls(p.chg_1m)}">${signed(p.chg_1m)}</b></span></div>
+    <div class="row" style="margin-top:7px"><span class="tag ${TONE[p.action]}">${p.action}</span>
+      ${owned ? '<span class="pill">you own this</span>' : ""}
+      <span class="pill" title="Score from -1 to +1">score ${p.composite.toFixed(2)}</span></div>
+    <div class="viz">${radar(p.families)}<div class="spark">${areaSpark(p.history, idx)}</div></div>
+    <div class="meter"><i style="${p.composite >= 0 ? "left:50%" : "right:50%"};width:${w}%;
+      background:var(--${cls(p.composite)})"></i></div>
+    <div class="meterlab"><span>bearish</span>
+      <span class="${cls(p.composite)}">${p.composite.toFixed(2)}</span><span>bullish</span></div>
+    <div class="famrow">${Object.entries(FAMS).map(([k, n]) => `<span>${n}
+      <b class="${cls(p.families[k])}">${p.families[k] > 0 ? "+" : ""}${
+        p.families[k].toFixed(2)}</b></span>`).join("")}</div>
+    <p class="plain">${headline(p)}</p>
+    <dl class="kv">
+      <div><dt>Position size</dt><dd>${pct(p.weight)}</dd></div>
+      <div><dt>Trailing stop</dt><dd>$${p.stop.toFixed(2)}${p.stop_hit ? ' <span class="warn">hit</span>' : ""}</dd></div>
+      <div><dt>Volatility</dt><dd>${pct(p.vol_annual)}</dd></div>
+    </dl>
+    <p class="src${flags ? " bad" : ""}">${q.source || "?"}${q.adjusted === false ? ", unadjusted" : ", adjusted"}
+      · bars to ${q.asof || p.asof}${flags ? " · " + q.flags.join(" · ") : ""}</p>
+    <details><summary>Why this score?</summary><ul class="why">${why}</ul></details>
+    <details data-bt="${p.ticker}"><summary>Would this have worked?</summary>
+      <div class="bt faint">Opening runs the backtest…</div></details>
+    <details><summary>Today's session</summary>
+      <div class="row" style="margin-top:10px"><button data-intra="${p.ticker}">Open in day trading</button></div>
+    </details>
+  </article>`;
+}
+
+function renderGrid() {
+  const own = new Set((book && book.holdings || []).map(r => r.ticker));
+  const keep = {all: () => true, bull: p => p.composite > 0.15, bear: p => p.composite < -0.15,
+    own: p => own.has(p.ticker)}[filter];
+  const sorts = {
+    score: (a, b) => b.composite - a.composite, weak: (a, b) => a.composite - b.composite,
+    chg: (a, b) => b.chg_1m - a.chg_1m, vol: (a, b) => b.vol_annual - a.vol_annual,
+    alpha: (a, b) => a.ticker.localeCompare(b.ticker)};
+  const rows = signals.filter(keep).sort(sorts[$("#sort").value]);
+  $("#grid").innerHTML = rows.length
+    ? rows.map((p, i) => card(p, own.has(p.ticker), i)).join("")
+    : '<p class="sub">Nothing matches that filter.</p>';
+}
+
+async function runBacktest(d) {
+  const t = d.dataset.bt, box = d.querySelector(".bt");
+  if (d.dataset.done) return;
+  d.dataset.done = "1";
+  box.textContent = "Replaying every strategy, day by day…";
+  try {
+    const b = await fetch("/api/backtest?t=" + t).then(r => r.json());
+    if (b.error) throw new Error(b.error);
+    box.innerHTML = `<table>
+      <tr><th>Rule</th><th>Return</th><th>Worst drop</th><th>In market</th></tr>
+      ${b.rules.map(r => `<tr class="${r.beat_hold ? "win" : ""}"><td>${NAMES[r.rule] || r.rule}</td>
+        <td>${signed(r["return"])}</td><td>${signed(r.drawdown)}</td>
+        <td>${pct(r.time_invested)}</td></tr>`).join("")}
+      <tr class="hold"><td>Buy and hold</td><td>${signed(b.hold_return)}</td>
+        <td>${signed(b.hold_drawdown)}</td><td>100%</td></tr></table>
+      <p class="sub">${b.days} sessions · <b>${b.beat_count} of ${b.rules.length}</b> rules beat
+      holding the stock (green). Decisions used only data available that morning, each switch pays
+      0.05%. One stock over two years is thin evidence either way.</p>`;
+  } catch (e) {
+    box.textContent = "Backtest failed: " + e.message;
+    d.dataset.done = "";
+  }
+}
+
+function addTicker() {
+  const t = $("#add").value.trim().toUpperCase();
+  if (!t || !/^[A-Z0-9.\-^=]{1,12}$/.test(t)) return;
+  if (!list.includes(t)) { list.unshift(t); store.set("watchlist", list); }
+  $("#add").value = "";
+  load();
+}
+
+/* ---------- day trading ---------- */
+
+const INTRA_PLAIN = {
+  vwap: (v, d) => `Price is ${signed(d.from_vwap)} from VWAP ($${d.vwap}) — ${
+    d.from_vwap >= 0 ? "buyers have held the session above their average fill" :
+    "the session is trading below the average fill, where sellers have the edge"}.`,
+  opening_range: (v, d) => v > 0.05 ? `Broken out above the opening 30-minute high ($${d.or_high}).`
+    : v < -0.05 ? `Broken down below the opening 30-minute low ($${d.or_low}).`
+    : `Still inside the opening range ($${d.or_low}–$${d.or_high}). No decision yet.`,
+  intraday_trend: v => v > 0.1 ? "The 9-period EMA is above the 20 on five-minute bars — short-term drift is up."
+    : v < -0.1 ? "The 9-period EMA is below the 20 on five-minute bars — short-term drift is down."
+    : "The 9 and 20 EMAs are tangled — no intraday direction.",
+  day_range: (v, d) => `Sitting ${v > 0.4 ? "near the top" : v < -0.4 ? "near the bottom" : "mid-way"}
+    of today's $${d.day_low}–$${d.day_high} range.`,
+  gap: (v, d) => `Opened ${signed(d.gap)} from yesterday's close on ${d.rvol.toFixed(2)}× normal
+    volume${Math.abs(d.gap) < 0.002 ? " — effectively no gap" :
+    d.rvol > 1.5 ? " — heavy enough that gaps like this more often hold" :
+    " — ordinary volume, and gaps on ordinary volume tend to fade"}.`
+};
+
+function renderQuick() {
+  $("#intraQuick").innerHTML = signals.slice(0, 6)
+    .map(p => `<button class="chip" data-intra="${p.ticker}">${p.ticker}</button>`).join("");
+}
+
+async function loadIntraday(t) {
+  switchTab("intraday");
+  $("#intraTicker").value = t;
+  $("#intraBody").innerHTML = '<div class="skel"></div>';
+  try {
+    const d = await fetch("/api/intraday?t=" + encodeURIComponent(t)).then(r => r.json());
+    if (d.error) throw new Error(d.error);
+    const x = d.detail;
+    const n = d.bars.length;
+    const labels = [[0, n, d.bars[0].t], [Math.floor(n / 2), n, d.bars[Math.floor(n / 2)].t],
+                    [n - 1, n, d.bars[n - 1].t]];
+    const sessionChart = chart([
+      {values: d.vwap_line, color: "var(--accent)", width: 1.4, dash: "4 4"},
+      {values: d.bars.map(b => b.c), color: d.bars[n - 1].c >= x.prev_close ? "var(--pos)" : "var(--neg)",
+       width: 2, fill: true}
+    ], {h: 210, labels, fmt: v => "$" + v.toFixed(0),
+        bands: [{from: x.or_low, to: x.or_high, color: "var(--flat)"}]});
+    $("#intraBody").innerHTML = `
+      <div class="bar" style="margin-bottom:14px">
+        <div class="stat"><span>Last</span><b>$${d.price.toFixed(2)}</b></div>
+        <div class="stat"><span>vs VWAP</span><b class="${cls(x.from_vwap)}">${signed(x.from_vwap)}</b></div>
+        <div class="stat"><span>Gap</span><b class="${cls(x.gap)}">${signed(x.gap)}</b></div>
+        <div class="stat"><span>Rel. volume</span><b class="${x.rvol > 1.5 ? "pos" : x.rvol < 0.7 ? "neg" : ""}">${x.rvol.toFixed(2)}×</b></div>
+        <div class="stat"><span>Day score</span><b class="${cls(d.day_score)}">${d.day_score.toFixed(2)}</b></div>
+      </div>
+      <div class="panel">
+        <div class="top"><h3>${d.ticker} — today to ${d.session}</h3>
+          <span class="tag ${TONE[d.action]}">${d.action}</span></div>
+        ${sessionChart}
+        <div class="legend">
+          <span><i style="background:var(--pos)"></i>price (5-minute bars)</span>
+          <span><i style="background:var(--accent)"></i>VWAP</span>
+          <span><i style="background:var(--flat);opacity:.5"></i>opening 30-minute range</span>
+        </div>
+      </div>
+      <div class="split" style="margin-top:14px">
+        <div class="panel">
+          <h3>The five intraday reads</h3>
+          <ul class="why">${Object.keys(INTRA_NAMES).map(k => `<li><b>${INTRA_NAMES[k]}</b>
+            <span class="s ${cls(d.scores[k])}">${d.scores[k] > 0 ? "+" : ""}${d.scores[k].toFixed(2)}</span><br>
+            ${INTRA_PLAIN[k](d.scores[k], x)}</li>`).join("")}</ul>
+        </div>
+        <div class="panel">
+          <h3>Levels that matter today</h3>
+          <table style="margin-top:10px">
+            <tr><td>VWAP</td><td>$${x.vwap}</td></tr>
+            <tr><td>Opening range</td><td>$${x.or_low} – $${x.or_high}</td></tr>
+            <tr><td>Day range</td><td>$${x.day_low} – $${x.day_high}</td></tr>
+            <tr><td>Yesterday's close</td><td>$${x.prev_close}</td></tr>
+            <tr><td>5-minute ATR</td><td>$${x.atr5m}</td></tr>
+            <tr><td>Suggested stop</td><td><b>$${x.stop}</b></td></tr>
+          </table>
+          <p class="sub">The stop is two five-minute ATRs below price while above VWAP, or VWAP
+          itself once below it — decided before entry, not after the trade goes wrong.</p>
+        </div>
+      </div>`;
+  } catch (e) {
+    $("#intraBody").innerHTML = `<div class="panel"><b class="neg">Could not load ${esc(t)}:</b>
+      <p class="sub">${esc(e.message)}. Intraday data only exists for tickers trading on a US
+      exchange, and only during and after a session.</p></div>`;
+  }
+}
+
+/* ---------- paper account (kept in this browser, never on the server) ---------- */
+
+const PAPER_START = 100000, PAPER_FEE = 0.0005, MAX_WEIGHT = 0.25;
+
+function paperRaw() {
+  return store.get("paper", null) || {cash: PAPER_START, start: PAPER_START, positions: {},
+    trades: [], curve: [], opened: new Date().toISOString().slice(0, 10)};
+}
+
+function paperSave(p) { store.set("paper", p); }
+
+async function priceOf(ticker) {
+  const known = signals.find(s => s.ticker === ticker);
+  if (known) return known.price;
+  const d = await fetch("/api/signals?t=" + encodeURIComponent(ticker)).then(r => r.json());
+  if (d.error || !d.positions.length) throw new Error(d.error || ticker + " could not be priced");
+  return d.positions[0].price;
+}
+
+function paperState() {
+  const p = paperRaw();
+  let equity = p.cash;
+  const rows = Object.entries(p.positions).map(([t, pos]) => {
+    const known = signals.find(s => s.ticker === t);
+    const price = known ? known.price : pos.cost;      // last known if it left the watchlist
+    const value = price * pos.shares;
+    equity += value;
+    return {ticker: t, shares: pos.shares, cost: pos.cost, price, value,
+      pl: value - pos.cost * pos.shares, pl_pct: pos.cost ? price / pos.cost - 1 : 0,
+      stale: !known};
+  }).sort((a, b) => b.value - a.value);
+  const now = new Date().toISOString().slice(0, 16).replace("T", " ");
+  if (!p.curve.length || p.curve[p.curve.length - 1][0] !== now) {
+    p.curve.push([now, Math.round(equity * 100) / 100]);
+    p.curve = p.curve.slice(-500);
+    paperSave(p);
+  }
+  return {cash: p.cash, start: p.start, equity, pl: equity - p.start,
+    pl_pct: equity / p.start - 1, positions: rows, trades: p.trades.slice(-40).reverse(),
+    curve: p.curve, opened: p.opened};
+}
+
+async function paperTrade(ticker, shares, side) {
+  ticker = ticker.trim().toUpperCase();
+  shares = Math.floor(shares);
+  if (!/^[A-Z0-9.\-^=]{1,12}$/.test(ticker)) throw new Error("that is not a ticker");
+  if (!(shares > 0)) throw new Error("shares must be a positive whole number");
+  const price = await priceOf(ticker);
+  const p = paperRaw();
+  const pos = p.positions[ticker] || {shares: 0, cost: price};
+  const gross = price * shares;
+  if (side === "buy") {
+    const total = gross * (1 + PAPER_FEE);
+    if (total > p.cash + 1e-9)
+      throw new Error("not enough cash: need " + usd(total) + ", have " + usd(p.cash));
+    const held = pos.shares + shares;
+    p.positions[ticker] = {shares: held, cost: (pos.cost * pos.shares + gross) / held};
+    p.cash -= total;
+  } else {
+    if (shares > pos.shares)
+      throw new Error("you hold " + pos.shares + " " + ticker + ", cannot sell " + shares);
+    if (pos.shares - shares > 0) p.positions[ticker] = {shares: pos.shares - shares, cost: pos.cost};
+    else delete p.positions[ticker];
+    p.cash += gross * (1 - PAPER_FEE);
+  }
+  p.trades.push({at: new Date().toISOString().slice(0, 16).replace("T", " "), side, ticker,
+    shares, price});
+  paperSave(p);
+  return price;
+}
+
+/* the same sizing rule the server uses: inverse volatility, capped, scaled by the regime */
+function modelWeights(picks, regime) {
+  const raw = {};
+  picks.forEach(p => raw[p.ticker] = Math.max(0, p.composite) / Math.max(p.vol_annual, 0.05));
+  const total = Object.values(raw).reduce((a, b) => a + b, 0);
+  const mean = picks.reduce((a, p) => a + Math.max(0, p.composite), 0) / picks.length;
+  const exposure = Math.min(1, Math.max(0, mean / 0.5)) * regime;
+  const out = {};
+  picks.forEach(p => out[p.ticker] = total ? Math.min(raw[p.ticker] / total * exposure, MAX_WEIGHT) : 0);
+  return out;
+}
+
+async function paperRebalance() {
+  const state = paperState();
+  const weights = modelWeights(signals, market ? market.factor : 1);
+  const held = {};
+  state.positions.forEach(r => held[r.ticker] = r.shares);
+  const orders = [];
+  for (const t of new Set([...Object.keys(held), ...Object.keys(weights)])) {
+    const s = signals.find(x => x.ticker === t);
+    if (!s) continue;
+    const delta = Math.floor((weights[t] || 0) * state.equity / s.price) - (held[t] || 0);
+    if (delta) orders.push([t, delta]);
+  }
+  orders.sort((a, b) => a[1] - b[1]);                  // sells first, to raise the cash
+  let done = 0;
+  for (const [t, delta] of orders) {
+    try { await paperTrade(t, Math.abs(delta), delta > 0 ? "buy" : "sell"); done++; }
+    catch (e) { /* skip whatever the cash will not cover */ }
+  }
+  return done;
+}
+
+function renderPaper() {
+  const p = paperState();
+  const vals = p.curve.map(c => c[1]);
+  const span = Math.max(...vals) - Math.min(...vals);
+  const fmt = span > 4000 ? v => "$" + (v / 1000).toFixed(0) + "k"
+    : span > 400 ? v => "$" + (v / 1000).toFixed(1) + "k"
+    : v => "$" + v.toLocaleString(undefined, {maximumFractionDigits: 0});
+  const curve = p.curve.length > 1 ? chart([{values: vals,
+      color: p.pl >= 0 ? "var(--pos)" : "var(--neg)", width: 2, fill: true}],
+      {h: 170, fmt, labels: [[0, p.curve.length, p.curve[0][0].slice(5, 10)],
+        [p.curve.length - 1, p.curve.length, p.curve[p.curve.length - 1][0].slice(5, 10)]]})
+    : '<p class="sub">The equity line appears once the account has been marked a few times.</p>';
+  $("#paperBody").innerHTML = `
+    <div class="bar">
+      <div class="stat"><span>Equity</span><b>${usd(p.equity)}</b></div>
+      <div class="stat"><span>Profit / loss</span><b class="${cls(p.pl_pct)}">${usd(p.pl)}</b></div>
+      <div class="stat"><span>Return</span><b class="${cls(p.pl_pct)}">${signed(p.pl_pct)}</b></div>
+      <div class="stat"><span>Cash</span><b>${usd(p.cash)}</b></div>
+      <div class="stat"><span>Positions</span><b>${p.positions.length}</b></div>
+    </div>
+    <div class="panel" style="margin-top:14px">${curve}
+      <p class="sub">Imaginary ${usd(p.start)}, opened ${p.opened}. Fills use the last scanned
+      price and pay ${(PAPER_FEE * 100).toFixed(2)}% each way, the same fee the backtests charge.
+      This account lives in <b>your browser only</b> — whoever you send the link to gets their
+      own.</p></div>
+    <div class="split" style="margin-top:14px">
+      <div class="panel">
+        <h3>Place an order</h3>
+        <div class="tools" style="margin:12px 0 0">
+          <input id="pTicker" placeholder="Ticker" maxlength="12" style="width:110px">
+          <input id="pShares" type="number" min="1" step="1" placeholder="Shares" style="width:110px">
+          <button id="pBuy" class="primary">Buy</button>
+          <button id="pSell">Sell</button>
+        </div>
+        <p class="sub" id="pMsg">Long only, and it will not spend cash the account does not have.</p>
+
+        <h3 style="margin-top:22px">Size a position by risk</h3>
+        <div class="tools" style="margin:12px 0 0">
+          <input id="rTicker" placeholder="Ticker" maxlength="12" style="width:110px">
+          <input id="rRisk" type="number" min="0.1" max="10" step="0.1" value="1" style="width:80px">
+          <span class="sub" style="margin:0">% of equity at risk</span>
+          <button id="rGo">Work it out</button>
+        </div>
+        <p class="sub" id="rMsg">How many shares put exactly that much of the account at risk if
+        the trailing stop is hit. This is the calculation most people skip.</p>
+
+        <h3 style="margin-top:22px">Let the model trade it</h3>
+        <div class="row" style="margin-top:10px">
+          <button id="pRebal">Rebalance to model targets</button>
+          <button id="pReset" class="ghost muted">Reset account</button>
+        </div>
+        <p class="sub">Rebalancing trades whatever it takes to match the model's current target
+        weights across your watchlist — the quickest way to watch what the strategy actually does
+        to a balance over time.</p>
+      </div>
+      <div class="panel">
+        <h3>Open positions</h3>
+        ${p.positions.length ? `<div class="scroll"><table>
+          <thead><tr><th>Ticker</th><th>Shares</th><th>Cost</th><th>Now</th><th>Value</th><th>P/L</th></tr></thead>
+          <tbody>${p.positions.map(r => `<tr><td><b>${r.ticker}</b>${r.stale
+            ? ' <span class="pill">not in watchlist</span>' : ""}</td><td>${r.shares}</td>
+            <td>$${r.cost.toFixed(2)}</td><td>$${r.price.toFixed(2)}</td><td>${usd(r.value)}</td>
+            <td class="${cls(r.pl_pct)}">${usd(r.pl)} (${signed(r.pl_pct)})</td></tr>`).join("")}
+          </tbody></table></div>` : '<p class="sub">Nothing held yet.</p>'}
+        <h3 style="margin-top:22px">Recent fills</h3>
+        ${p.trades.length ? `<div class="scroll"><table><tbody>${p.trades.slice(0, 12).map(t =>
+          `<tr><td class="${t.side === "buy" ? "pos" : "neg"}">${t.side.toUpperCase()}</td>
+           <td style="text-align:left"><b>${t.ticker}</b></td><td>${t.shares}</td>
+           <td>$${t.price.toFixed(2)}</td><td class="faint">${t.at.slice(5)}</td></tr>`).join("")}
+          </tbody></table></div>` : '<p class="sub">No fills yet.</p>'}
+      </div>
+    </div>`;
+  wirePaper();
+}
+
+function wirePaper() {
+  const msg = (id, t, k) => { const e = $(id); e.innerHTML = t; e.className = "sub " + (k || ""); };
+  const order = async side => {
+    const ticker = ($("#pTicker").value || "").trim().toUpperCase();
+    const shares = parseInt($("#pShares").value, 10);
+    if (!ticker || !shares) return msg("#pMsg", "Enter a ticker and a number of shares.", "neg");
+    msg("#pMsg", "Filling…");
+    try {
+      const price = await paperTrade(ticker, shares, side);
+      renderPaper();
+      msg("#pMsg", (side === "buy" ? "Bought " : "Sold ") + shares + " " + ticker +
+        " at $" + price.toFixed(2) + ".");
+    } catch (e) { msg("#pMsg", e.message, "neg"); }
+  };
+  $("#pBuy").onclick = () => order("buy");
+  $("#pSell").onclick = () => order("sell");
+  $("#rGo").onclick = () => {
+    const t = ($("#rTicker").value || "").trim().toUpperCase();
+    const riskPct = parseFloat($("#rRisk").value) / 100;
+    const s = signals.find(x => x.ticker === t);
+    if (!s) return msg("#rMsg", "Add that ticker to your watchlist first — the calculator needs its trailing stop.", "neg");
+    if (!(riskPct > 0)) return msg("#rMsg", "Enter a risk percentage.", "neg");
+    const perShare = s.price - s.stop;
+    if (perShare <= 0) return msg("#rMsg", t + " is already through its trailing stop, so there is no entry to size.", "neg");
+    const equity = paperState().equity;
+    const shares = Math.floor(equity * riskPct / perShare);
+    msg("#rMsg", "<b>" + shares + " shares</b> of " + t + " — " + usd(shares * s.price) + ", " +
+      pct(shares * s.price / equity) + " of the account. The stop sits $" + perShare.toFixed(2) +
+      " below the price, so being stopped out costs about " + usd(shares * perShare) + ", the " +
+      $("#rRisk").value + "% you asked to risk. Size falls out of the stop distance, which is why " +
+      "volatile names earn fewer shares.");
+  };
+  $("#pRebal").onclick = async () => {
+    msg("#pMsg", "Rebalancing…");
+    const n = await paperRebalance();
+    renderPaper();
+    msg("#pMsg", n ? "Placed " + n + " order" + (n === 1 ? "" : "s") + " to match the model."
+      : "Already at the model's targets.");
+  };
+  $("#pReset").onclick = () => {
+    if (!confirm("Reset the paper account to $100,000 and delete its history?")) return;
+    store.set("paper", null);
+    renderPaper();
+  };
+}
+
+const LAB_COLORS = ["#5aa9ff", "#3fd07a", "#ff9f43", "#c77dff", "#ff6b63", "#4ecdc4",
+                    "#ffd93d", "#f78fb3", "#8d99ae", "#6c5ce7"];
+
+async function runLab() {
+  const t = ($("#labTicker").value || "").trim().toUpperCase();
+  if (!t) return;
+  $("#labBody").innerHTML = '<div class="skel" style="height:220px"></div>';
+  try {
+    const b = await fetch("/api/backtest?t=" + encodeURIComponent(t)).then(r => r.json());
+    if (b.error) throw new Error(b.error);
+    const ranked = b.rules.map(r => r.rule);
+    const series = ranked.map((rule, i) => ({
+      values: b.curves[rule], color: LAB_COLORS[i % LAB_COLORS.length],
+      width: rule === "composite" ? 2.4 : 1.3, opacity: rule === "composite" ? 1 : .75}));
+    series.push({values: b.hold_curve, color: "var(--fg)", width: 2, dash: "5 4", opacity: .6});
+    const n = b.dates.length;
+    const gfx = chart(series, {h: 260, fmt: v => v.toFixed(2) + "×",
+      labels: [[0, n, b.dates[0]], [Math.floor(n / 2), n, b.dates[Math.floor(n / 2)]],
+               [n - 1, n, b.dates[n - 1]]]});
+    $("#labBody").innerHTML = `${gfx}
+      <div class="legend">${ranked.map((rule, i) =>
+        `<span><i style="background:${LAB_COLORS[i % LAB_COLORS.length]}"></i>${NAMES[rule] || rule}</span>`).join("")}
+        <span><i style="background:var(--fg);opacity:.6"></i>buy and hold</span></div>
+      <div class="scroll" style="margin-top:16px"><table>
+        <thead><tr><th>Rule</th><th>Return</th><th>Worst drop</th><th>Trades</th><th>In market</th></tr></thead>
+        <tbody>${b.rules.map(r => `<tr class="${r.beat_hold ? "win" : ""}">
+          <td>${NAMES[r.rule] || r.rule}</td>
+          <td class="${cls(r["return"])}">${signed(r["return"])}</td>
+          <td>${signed(r.drawdown)}</td><td>${r.trades}</td><td>${pct(r.time_invested)}</td></tr>`).join("")}
+          <tr class="hold"><td>Buy and hold</td><td class="${cls(b.hold_return)}">${signed(b.hold_return)}</td>
+            <td>${signed(b.hold_drawdown)}</td><td>1</td><td>100%</td></tr>
+        </tbody></table></div>
+      <p class="sub"><b>${b.beat_count} of ${b.rules.length}</b> rules beat buy-and-hold on
+      ${b.ticker} over ${b.days} sessions, each decision using only that morning's data and paying
+      0.05% per switch. Now press <b>Test across your watchlist</b> — one stock over two years is
+      noise.</p>`;
+  } catch (e) {
+    $("#labBody").innerHTML = `<p class="sub neg">${esc(e.message)}</p>`;
+  }
+}
+
+async function runLabAll() {
+  const tickers = (list || []).slice(0, 15);
+  $("#labBody").innerHTML = `<div class="skel" style="height:220px"></div>
+    <p class="sub">Replaying ten rules across ${tickers.length} tickers — a few seconds.</p>`;
+  try {
+    const d = await fetch("/api/lab?t=" + tickers.join(",")).then(r => r.json());
+    if (d.error) throw new Error(d.error);
+    const worst = Math.min(...d.rules.map(r => r.median_excess));
+    const best = Math.max(...d.rules.map(r => r.median_excess), 0);
+    const bars = d.rules.map(r => {
+      const w = Math.abs(r.median_excess) / Math.max(Math.abs(worst), best, 0.01) * 46;
+      return `<tr>
+        <td>${NAMES[r.rule] || r.rule}</td>
+        <td><b class="${r.beat > r.tested / 2 ? "pos" : r.beat ? "flat" : "neg"}">${r.beat}</b>
+          <span class="faint">/ ${r.tested}</span></td>
+        <td class="${cls(r.median_excess)}">${signed(r.median_excess)}</td>
+        <td style="width:46%"><span style="display:inline-block;height:9px;border-radius:3px;
+          width:${w}%;background:var(--${cls(r.median_excess)})"></span></td></tr>`;
+    }).join("");
+    $("#labBody").innerHTML = `
+      <div class="scroll"><table>
+        <thead><tr><th>Rule</th><th>Beat hold</th><th>Median vs hold</th><th></th></tr></thead>
+        <tbody>${bars}</tbody></table></div>
+      <p class="sub">Tested on <b>${d.tickers.length} tickers</b> over ${d.days} sessions each.
+      Buy-and-hold returned a median <b class="${cls(d.median_hold)}">${signed(d.median_hold)}</b>
+      across them, and the "median vs hold" column is how far each rule landed from that.
+      ${d.rules[0].beat > d.rules[0].tested / 2
+        ? `<b>${NAMES[d.rules[0].rule] || d.rules[0].rule}</b> is the only one that beat holding on
+           more tickers than it lost to — treat even that as a hint, not a finding.`
+        : `Not one rule beat buy-and-hold on most of these names. That is the normal result, and
+           it is the most useful thing this page can tell you: the indicators describe what
+           happened, they do not predict what comes next.`}
+      ${d.errors.length ? "<br>Skipped: " + esc(d.errors.join("; ")) : ""}</p>`;
+  } catch (e) {
+    $("#labBody").innerHTML = `<p class="sub neg">${esc(e.message)}</p>`;
+  }
+}
+
+/* ---------- assistant ---------- */
+
+const LOCAL = {
+  "What does the score actually mean?": () => {
+    const top = signals[0], low = signals[signals.length - 1];
+    return `Nine strategies each vote between −1 and +1. Votes are averaged inside four families,
+      and the families are weighted: trend 40%, momentum 25%, confirmation 20%, mean reversion 15%.
+      That way adding a tenth trend indicator would not let the trend view shout louder. Right now
+      <b>${top.ticker}</b> is highest at ${top.composite.toFixed(2)} and <b>${low.ticker}</b>
+      lowest at ${low.composite.toFixed(2)}. A score summarises what the price has already done —
+      it is not a forecast, and nothing here knows <i>why</i> the price moved.`;
+  },
+  "What is the market itself doing?": () => market
+    ? `The S&P 500 is <b>${signed(market.above_200dma)}</b> against its own 200-day average, and
+       that average is ${market.slope_200dma >= 0 ? "rising" : "falling"}${market.vix
+        ? `, with VIX at ${market.vix}` : ""}. Stock Doc calls that <b>${market.label}</b> and sizes
+       every position at ${pct(market.factor)} of normal.
+       The logic is well documented: below the long average, most stocks fall too, and a good chart
+       is a weak defence against that.`
+    : "The market check did not load this time.",
+  "How does day trading differ here?": () => `The Day trading tab runs five separate strategies on
+    five-minute bars and only describes today: VWAP (the volume weighted average price, which
+    institutions benchmark fills against), the opening 30-minute range, the 9/20 EMA cross,
+    position in today's range, and the overnight gap scaled by relative volume.
+    They are deliberately not mixed into the daily score — different horizon, far more noise, and
+    the fees bite much harder when you trade eight times a day.
+    Worth being blunt: the published research on retail day trading is grim, with most active
+    traders losing money over time. The tab is there to show you what the indicators do.`,
+  "Why is the model holding cash?": () => `The model invests in proportion to signal strength, then
+    multiplies by the market check. Today that is <b>${pct(1 - modelCash)} invested,
+    ${pct(modelCash)} cash</b>, with any single stock capped at 25%. Cash is a position, not
+    indecision: when nothing scores well, sitting out is how a rule-based system avoids forcing a
+    trade. A human usually has reasons to stay invested — a horizon, a pension — that this page
+    knows nothing about.`,
+  "Which of these is riskiest?": () => {
+    const v = [...signals].sort((a, b) => b.vol_annual - a.vol_annual).slice(0, 3);
+    return `By volatility: <b>${v[0].ticker}</b> at ${pct(v[0].vol_annual)} a year, then
+      ${v[1].ticker} (${pct(v[1].vol_annual)}) and ${v[2].ticker} (${pct(v[2].vol_annual)}).
+      A year ending ${pct(v[0].vol_annual)} either side of today's price would be unremarkable for
+      ${v[0].ticker}, and roughly one year in three is worse than that. It gets only
+      ${pct(v[0].weight)} despite a ${v[0].composite.toFixed(2)} score because size is set by
+      volatility, not conviction. Volatility is not the only risk — a calm-looking company can
+      still drop 60% on news.`;
+  },
+  "How do I test a strategy?": () => `Paper account → Strategy lab. Type a ticker and it replays all
+    nine strategies plus the combined score day by day, charts each equity curve against
+    buy-and-hold, and counts how many beat it. Every decision uses only data available that
+    morning, and each switch pays 0.05%.
+    Then use the paper account itself: <b>Rebalance to model targets</b> trades imaginary money into
+    the exact weights the model wants, and the equity curve tracks what happens next. Forward
+    results on money you did not risk are worth more than any backtest.`,
+  "Do these strategies actually work?": () => `Mostly not, on the evidence this tool can produce.
+    In the lab, most rules trail buy-and-hold on most tickers — before tax and before real spread.
+    <ul class="why"><li>Momentum and the 52-week-range rule hold up best, which matches the
+    published research.</li><li>Fast signals (MACD, RSI, Bollinger) trade often and hand the edge
+    back in fees.</li><li>Anything that looks brilliant on one stock over two years is probably
+    luck.</li></ul>
+    The honest use is learning how the indicators behave and noticing when your own book has
+    drifted — not outsourcing decisions.`,
+  "Where does the data come from?": () => {
+    const src = {};
+    signals.forEach(p => { const k = (p.quality || {}).source || "?"; src[k] = (src[k] || 0) + 1; });
+    const flagged = signals.filter(p => ((p.quality || {}).flags || []).length);
+    return `Daily bars: Yahoo's chart API (two hosts), falling back to Nasdaq's historical API —
+      today ${Object.entries(src).map(([k, v]) => `${v} from ${k}`).join(", ")}. Intraday: 30 days
+      of five-minute bars with volume, used for VWAP and relative volume.
+      Yahoo's daily data is dividend and split adjusted, which matters more than it sounds: KO
+      returned 42.5% over three years unadjusted and 64.9% adjusted.
+      Every series is checked before scoring — 260+ sessions, nothing over a week stale, no
+      impossible bars, and a sanity check against the live quote.
+      ${flagged.length ? `<b>${flagged.length}</b> carry a warning now:
+        ${flagged.map(p => p.ticker + " — " + p.quality.flags[0]).join("; ")}.`
+        : "Nothing is flagged right now."}`;
+  },
+  "What stands out in my account?": () => book && book.holdings.length
+    ? `<ul class="advice">${advice(book.holdings).join("")}</ul>
+       Gaps between what you hold and what the model's arithmetic would hold — observations, not
+       instructions. It does not know your taxes, your timeline, or why you bought these.`
+    : `No positions loaded. Drop a broker CSV on the Overview tab and this becomes a comparison of
+       your real book against the model.`
+};
+
+function starters() {
+  return Object.keys(LOCAL).filter(q => q !== "What stands out in my account?"
+    || (book && book.holdings.length));
+}
+
+function renderChat() {
+  $("#msgs").innerHTML = chat.map(m =>
+    `<div class="msg ${m.role === "user" ? "me" : m.error ? "err" : "bot"}${m.rich ? " rich" : ""}">${
+      m.role === "user" ? esc(m.content) : m.content}</div>`).join("");
+  $("#msgs").scrollTop = $("#msgs").scrollHeight;
+  $("#starters").innerHTML = (aiReady && chat.length) ? ""
+    : starters().map(s => `<button data-ask="${esc(s)}">${s}</button>`).join("");
+  $("#q").disabled = !aiReady;
+  $("#send").disabled = !aiReady;
+  $("#q").placeholder = aiReady ? "Ask about anything on this page…"
+    : "Free-text questions need an API key — pick one above";
+  $("#ainote").hidden = aiReady;
+}
+
+function context() {
+  return {market, paper_account: paper && {equity: paper.equity, cash: paper.cash, pl: paper.pl,
+      positions: paper.positions.map(r => ({ticker: r.ticker, shares: r.shares, pl_pct: r.pl_pct}))},
+    watchlist: signals.map(p => ({ticker: p.ticker, price: p.price, score: p.composite,
+      label: p.action, strategy_scores: p.scores, family_scores: p.families, detail: p.detail,
+      model_weight: p.weight, annual_volatility: p.vol_annual, one_month_change: p.chg_1m,
+      data: p.quality})),
+    portfolio: book && book.holdings.length ? {equity: book.equity,
+      model_cash_target: book.cash_target,
+      holdings: book.holdings.map(r => ({ticker: r.ticker, shares: r.shares, value: r.value,
+        your_weight: r.now_weight, model_target_weight: r.target_weight, score: r.composite,
+        gain: r.pl_pct, suggested_trade: r.trade, stop_hit: r.below_stop}))} : null};
+}
+
+async function send(question) {
+  if (!question.trim()) return;
+  chat.push({role: "user", content: question});
+  if (!aiReady) {
+    chat.push({role: "assistant", rich: true, content: LOCAL[question]
+      ? LOCAL[question]()
+      : "Free-text questions need the AI assistant — see the note below. The buttons are answered " +
+        "from your live numbers without it."});
+    return renderChat();
+  }
+  renderChat();
+  $("#q").value = "";
+  $("#send").disabled = true;
+  chat.push({role: "assistant", content: "thinking…"});
+  renderChat();
+  try {
+    const r = await fetch("/api/ask", {method: "POST",
+      body: JSON.stringify({messages: chat.slice(0, -1), context: context()})}).then(r => r.json());
+    chat.pop();
+    chat.push(r.error ? {role: "assistant", content: r.error, error: true}
+                      : {role: "assistant", content: r.reply});
+  } catch (e) {
+    chat.pop();
+    chat.push({role: "assistant", content: "Could not reach Stock Doc: " + e.message, error: true});
+  }
+  $("#send").disabled = false;
+  renderChat();
+}
+
+/* ---------- tabs and wiring ---------- */
+
+function switchTab(name) {
+  document.querySelectorAll("nav button").forEach(b =>
+    b.setAttribute("aria-selected", b.dataset.tab === name));
+  document.querySelectorAll("section").forEach(s => s.hidden = s.id !== "tab-" + name);
+  store.set("tab", name);
+  if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
+  window.scrollTo({top: 0, behavior: "instant"});
+}
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+$("#addbtn").onclick = addTicker;
+$("#add").onkeydown = e => { if (e.key === "Enter") addTicker(); };
+$("#sort").onchange = renderGrid;
+$("#refresh").onclick = load;
+$("#reset").onclick = () => { list = null; store.set("watchlist", null); load(); };
+$("#grid").onclick = e => {
+  const rm = e.target.dataset.remove, intra = e.target.dataset.intra;
+  if (intra) return loadIntraday(intra);
+  if (!rm) return;
+  list = list.filter(x => x !== rm);
+  store.set("watchlist", list);
+  signals = signals.filter(p => p.ticker !== rm);
+  renderGrid();
+};
+$("#grid").addEventListener("toggle", e => {
+  if (e.target.open && e.target.dataset.bt) runBacktest(e.target);
+}, true);
+document.addEventListener("click", e => {
+  if (e.target.id !== "forget") return;
+  e.preventDefault();
+  store.set("positions", null);
+  loadAccount().then(() => { renderPortfolio(); renderGrid(); });
+});
+$("#intraGo").onclick = () => loadIntraday(($("#intraTicker").value || "").trim().toUpperCase());
+$("#intraTicker").onkeydown = e => { if (e.key === "Enter") $("#intraGo").click(); };
+$("#intraQuick").onclick = e => e.target.dataset.intra && loadIntraday(e.target.dataset.intra);
+$("#labGo").onclick = runLab;
+$("#labAll").onclick = runLabAll;
+$("#labTicker").onkeydown = e => { if (e.key === "Enter") runLab(); };
+$("#askform").onsubmit = e => { e.preventDefault(); send($("#q").value); };
+$("#starters").onclick = e => e.target.dataset.ask && send(e.target.dataset.ask);
+document.querySelectorAll(".chip[data-filter]").forEach(b => b.onclick = () => {
+  filter = b.dataset.filter;
+  document.querySelectorAll(".chip[data-filter]").forEach(o => o.setAttribute("aria-pressed", o === b));
+  renderGrid();
+});
+
+if (location.search.includes("selftest")) csvSelfCheck();
+switchTab(location.hash.slice(1) || store.get("tab", "overview"));
+renderChat();
+load();
+setInterval(load, 120000);
+document.addEventListener("visibilitychange", () => !document.hidden && load());
+</script>
+</body>
+</html>

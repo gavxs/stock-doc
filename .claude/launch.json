@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "stock-doc",
+      "runtimeExecutable": "python3.12",
+      "runtimeArgs": ["stockdoc.py", "--serve"],
+      "port": 8777
+    }
+  ]
+}
